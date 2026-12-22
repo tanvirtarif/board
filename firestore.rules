@@ -1,0 +1,156 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection folders (ID: fld_*) -> fields: ownerId (string, immutable, <=128), name (string, <=80), color (string, <=24), createdAt (number, immutable), updatedAt (number)
+// - Collection notes (ID: note_*) -> fields: ownerId (string, immutable, <=128), title (string, <=140), folderId (string, <=128), tags (list, <=15), pinned (bool), trashed (bool), trashedAt (number), canvasMode (string, 'slides'|'infinite'), defaultBg (string, <=24), pageCount (number, >=1 && <=500), activePageIndex (number, >=0), thumbnail (string, <=180000), shareId (string, <=64), isShared (bool), createdAt (number, immutable), updatedAt (number)
+// - Collection notePages (ID: {noteId}__{pageId}) -> fields: ownerId (string, immutable, <=128), noteId (string, immutable, <=128), pageId (string, immutable, <=128), order (number, >=0 && <=500), background (string, <=24), width (number, >0 && <=10000), height (number, >0 && <=20000), elementsJson (string, <=750000), updatedAt (number)
+// - Collection liveShares (ID: live_*) -> fields: ownerId (string, immutable, <=128), noteId (string, immutable, <=128), title (string, <=140), isActive (bool), activePageIndex (number, >=0), canvasMode (string, 'slides'|'infinite'), pagesSnapshotJson (string, <=850000), updatedAt (number)
+//
+// Access Matrix:
+// - folders: get/list/create/update/delete -> owner only (ownerId == request.auth.uid)
+// - notes: get/list/create/update/delete -> owner only (ownerId == request.auth.uid)
+// - notePages: get/list/create/update/delete -> owner only (ownerId == request.auth.uid)
+// - liveShares: get -> anyone with exact shareId when isActive == true, or owner; list/create/update/delete -> owner only (ownerId == request.auth.uid)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function isCreatingOwnDoc() {
+      return isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidFolder(data) {
+      return hasRequiredFields(['ownerId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'name', 'color', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.color is string && data.color.size() > 0 && data.color.size() <= 24
+        && data.createdAt is number && data.createdAt >= 0
+        && data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidNote(data) {
+      return hasRequiredFields([
+          'ownerId', 'title', 'folderId', 'tags', 'pinned', 'trashed', 'trashedAt',
+          'canvasMode', 'defaultBg', 'pageCount', 'activePageIndex', 'thumbnail',
+          'shareId', 'isShared', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'title', 'folderId', 'tags', 'pinned', 'trashed', 'trashedAt',
+          'canvasMode', 'defaultBg', 'pageCount', 'activePageIndex', 'thumbnail',
+          'shareId', 'isShared', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.folderId is string && data.folderId.size() <= 128
+        && data.tags is list && data.tags.size() <= 15
+        && data.pinned is bool
+        && data.trashed is bool
+        && data.trashedAt is number && data.trashedAt >= 0
+        && data.canvasMode is string && (data.canvasMode == 'slides' || data.canvasMode == 'infinite')
+        && data.defaultBg is string && data.defaultBg.size() > 0 && data.defaultBg.size() <= 24
+        && data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 500
+        && data.activePageIndex is number && data.activePageIndex >= 0 && data.activePageIndex < 500
+        && data.thumbnail is string && data.thumbnail.size() <= 180000
+        && data.shareId is string && data.shareId.size() <= 64
+        && data.isShared is bool
+        && data.createdAt is number && data.createdAt >= 0
+        && data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidNotePage(data) {
+      return hasRequiredFields([
+          'ownerId', 'noteId', 'pageId', 'order', 'background', 'width', 'height', 'elementsJson', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'noteId', 'pageId', 'order', 'background', 'width', 'height', 'elementsJson', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.noteId is string && data.noteId.size() > 0 && data.noteId.size() <= 128
+        && data.pageId is string && data.pageId.size() > 0 && data.pageId.size() <= 128
+        && data.order is number && data.order >= 0 && data.order <= 500
+        && data.background is string && data.background.size() > 0 && data.background.size() <= 24
+        && data.width is number && data.width > 0 && data.width <= 10000
+        && data.height is number && data.height > 0 && data.height <= 20000
+        && data.elementsJson is string && data.elementsJson.size() <= 750000
+        && data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    function isValidLiveShare(data) {
+      return hasRequiredFields([
+          'ownerId', 'noteId', 'title', 'isActive', 'activePageIndex', 'canvasMode', 'pagesSnapshotJson', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'noteId', 'title', 'isActive', 'activePageIndex', 'canvasMode', 'pagesSnapshotJson', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.noteId is string && data.noteId.size() > 0 && data.noteId.size() <= 128
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.isActive is bool
+        && data.activePageIndex is number && data.activePageIndex >= 0 && data.activePageIndex < 500
+        && data.canvasMode is string && (data.canvasMode == 'slides' || data.canvasMode == 'infinite')
+        && data.pagesSnapshotJson is string && data.pagesSnapshotJson.size() <= 850000
+        && data.updatedAt is number && data.updatedAt >= 0;
+    }
+
+    match /folders/{folderId} {
+      allow get, list: if isDocOwner();
+      allow create: if isCreatingOwnDoc() && isValidFolder(request.resource.data);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidFolder(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /notes/{noteId} {
+      allow get, list: if isDocOwner();
+      allow create: if isCreatingOwnDoc() && isValidNote(request.resource.data);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidNote(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /notePages/{pageDocId} {
+      allow get, list: if isDocOwner();
+      allow create: if isCreatingOwnDoc() && isValidNotePage(request.resource.data);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'noteId', 'pageId'])
+        && isValidNotePage(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /liveShares/{shareId} {
+      allow get: if resource.data.isActive == true || isDocOwner();
+      allow list: if isDocOwner();
+      allow create: if isCreatingOwnDoc() && isValidLiveShare(request.resource.data);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'noteId'])
+        && isValidLiveShare(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

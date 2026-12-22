@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "Folder": {
+      "title": "Folder",
+      "description": "Subject or batch folder for organizing teacher notes",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 80 },
+        "color": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["ownerId", "name", "color", "createdAt", "updatedAt"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "Smartboard notebook metadata owned by a user",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "folderId": { "type": "string", "maxLength": 128 },
+        "tags": { "type": "array" },
+        "pinned": { "type": "boolean" },
+        "trashed": { "type": "boolean" },
+        "trashedAt": { "type": "number" },
+        "canvasMode": { "type": "string", "maxLength": 20 },
+        "defaultBg": { "type": "string", "maxLength": 24 },
+        "pageCount": { "type": "number" },
+        "activePageIndex": { "type": "number" },
+        "thumbnail": { "type": "string", "maxLength": 180000 },
+        "shareId": { "type": "string", "maxLength": 64 },
+        "isShared": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["ownerId", "title", "pinned", "trashed", "canvasMode", "defaultBg", "pageCount", "createdAt", "updatedAt"]
+    },
+    "NotePage": {
+      "title": "NotePage",
+      "description": "Individual board page containing serialized vector strokes, shapes, text, and layout",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "noteId": { "type": "string", "maxLength": 128 },
+        "pageId": { "type": "string", "maxLength": 128 },
+        "order": { "type": "number" },
+        "background": { "type": "string", "maxLength": 24 },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "elementsJson": { "type": "string", "maxLength": 750000 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["ownerId", "noteId", "pageId", "order", "background", "width", "height", "elementsJson", "updatedAt"]
+    },
+    "LiveShare": {
+      "title": "LiveShare",
+      "description": "Read-only live student broadcast snapshot accessible by exact share link/QR code",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "noteId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "isActive": { "type": "boolean" },
+        "activePageIndex": { "type": "number" },
+        "canvasMode": { "type": "string", "maxLength": 20 },
+        "pagesSnapshotJson": { "type": "string", "maxLength": 850000 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["ownerId", "noteId", "title", "isActive", "activePageIndex", "pagesSnapshotJson", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/folders/{folderId}": {
+      "schema": "Folder",
+      "description": "User-owned subject/batch folders"
+    },
+    "/notes/{noteId}": {
+      "schema": "Note",
+      "description": "User-owned smartboard note metadata"
+    },
+    "/notePages/{pageDocId}": {
+      "schema": "NotePage",
+      "description": "User-owned serialized smartboard pages"
+    },
+    "/liveShares/{shareId}": {
+      "schema": "LiveShare",
+      "description": "Real-time student read-only broadcast document fetched by exact shareId"
+    }
+  }
+}
